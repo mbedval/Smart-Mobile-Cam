@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Smart Mobile Cam</string>
+    <string name="app_tagline">IP Camera &amp; Live Viewer</string>
+    
+    <!-- Mode Selection -->
+    <string name="server_mode_title">Server Mode (Camera Broadcaster)</string>
+    <string name="server_mode_desc">Turn this device into a wireless IP camera. Broadcasts camera &amp; mic stream over Wi-Fi / Hotspot.</string>
+    <string name="start_server_btn">Start Camera Server</string>
+    
+    <string name="client_mode_title">Client Mode (Live Viewer)</string>
+    <string name="client_mode_desc">View video &amp; audio stream from another phone running this app or any IP webcam.</string>
+    <string name="start_client_btn">Open Live Viewer</string>
+    
+    <string name="wifi_status_label">Network Status</string>
+    <string name="wifi_connected">Wi-Fi Connected</string>
+    <string name="hotspot_active">Hotspot Active</string>
+    <string name="no_wifi_warning">No Wi-Fi/Hotspot detected. Connect both devices to the same Wi-Fi or turn on Hotspot.</string>
+    <string name="device_ip_label">Device IP: %1$s</string>
+    
+    <!-- Server Screen -->
+    <string name="server_running">Broadcasting Live</string>
+    <string name="server_stopped">Server Stopped</string>
+    <string name="server_url_hint">View on other phone or browser at:</string>
+    <string name="copy_url">Copy URL</string>
+    <string name="share_url">Share</string>
+    <string name="active_viewers">Viewers: %1$d</string>
+    <string name="fps_counter">FPS: %1$.1f</string>
+    <string name="resolution_label">Res: %1$s</string>
+    <string name="audio_active">Audio Active</string>
+    <string name="audio_muted">Audio Muted</string>
+    
+    <!-- Client Screen -->
+    <string name="client_title">IP WebCam Viewer</string>
+    <string name="enter_server_ip">Enter Server IP Address</string>
+    <string name="server_ip_hint">e.g. 192.168.1.100</string>
+    <string name="server_port_hint">Port (default 8080)</string>
+    <string name="connect_btn">Connect &amp; Stream</string>
+    <string name="disconnect_btn">Disconnect</string>
+    <string name="connecting">Connecting to %1$s…</string>
+    <string name="connected">Connected</string>
+    <string name="connection_failed">Connection failed. Check IP address and Wi-Fi network.</string>
+    <string name="recent_servers">Recent Connections</string>
+    
+    <!-- Controls & Actions -->
+    <string name="torch_on">Torch On</string>
+    <string name="torch_off">Torch Off</string>
+    <string name="switch_camera">Switch Cam</string>
+    <string name="mute_audio">Mute Audio</string>
+    <string name="unmute_audio">Unmute Audio</string>
+    <string name="take_snapshot">Snapshot</string>
+    <string name="fullscreen">Fullscreen</string>
+    <string name="settings">Settings</string>
+    
+    <!-- Settings Dialog -->
+    <string name="settings_title">Stream Settings</string>
+    <string name="pref_resolution">Video Resolution</string>
+    <string name="pref_res_480p">480p (SD - Best for Android Go / Battery)</string>
+    <string name="pref_res_720p">720p (HD - Recommended)</string>
+    <string name="pref_res_1080p">1080p (Full HD)</string>
+    <string name="pref_quality">JPEG Compression Quality</string>
+    <string name="pref_port">HTTP Port</string>
+    <string name="pref_enable_audio">Broadcast Audio (Microphone)</string>
+    <string name="save_settings">Save Settings</string>
+    
+    <!-- Permissions -->
+    <string name="permission_rationale">Camera and Microphone permissions are required to stream video and audio as an IP webcam.</string>
+    <string name="grant_permissions">Grant Permissions</string>
+    
+    <!-- Notification -->
+    <string name="notification_channel_name">Camera Server Channel</string>
+    <string name="notification_channel_desc">Active while broadcasting video/audio</string>
+    <string name="notification_title">Smart Mobile Cam Broadcasting</string>
+    <string name="notification_text">Streaming on %1$s</string>
+</resources>
