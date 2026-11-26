@@ -5,9 +5,15 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
+import android.view.GestureDetector
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.WindowManager
+import android.widget.SeekBar
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -25,10 +31,12 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import org.json.JSONObject
 import java.io.IOException
 import java.io.OutputStream
-import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.Locale
 
 class ClientActivity : AppCompatActivity() {
 
@@ -44,6 +52,20 @@ class ClientActivity : AppCompatActivity() {
     private var isConnected = false
     private var isFullscreen = false
     private var latestBitmap: Bitmap? = null
+
+    // Remote Zoom control state
+    private var currentZoomRatio: Float = 1.0f
+    private var minZoomRatio: Float = 1.0f
+    private var maxZoomRatio: Float = 8.0f
+    private var isUserTrackingSeekBar = false
+    private var lastZoomRequestTime = 0L
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingZoomRunnable: Runnable? = null
+    private var statusPollRunnable: Runnable? = null
+
+    // Remote recording & focus lock state
+    private var isRemoteRecording = false
+    private var isRemoteFocusLocked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -152,7 +174,7 @@ class ClientActivity : AppCompatActivity() {
         audioPlayer = AudioStreamPlayer(
             audioUrl = audioUrl,
             onError = { _ ->
-                // Audio is optional, log error
+                // Audio is optional
             }
         )
         audioPlayer?.start()
@@ -165,9 +187,12 @@ class ClientActivity : AppCompatActivity() {
         binding.progressBar.visibility = View.GONE
         binding.scrollConnectCard.visibility = View.GONE
         binding.clientHudTop.visibility = View.VISIBLE
-        binding.clientControls.visibility = View.VISIBLE
+        binding.scrollClientControls.visibility = View.VISIBLE
+        binding.layoutZoomControls.visibility = View.VISIBLE
         binding.tvConnectedServer.text = "$ip:$port"
         binding.btnConnect.isEnabled = true
+
+        startStatusPolling()
     }
 
     private fun onConnectionFailed(error: String) {
@@ -183,12 +208,41 @@ class ClientActivity : AppCompatActivity() {
             disconnect()
         }
 
+        binding.btnRemoteRecord.setOnClickListener {
+            sendRemoteControl("action=record_toggle") { body ->
+                handleServerStatusResponse(body)
+            }
+        }
+
+        binding.btnRemoteSnapshot.setOnClickListener {
+            sendRemoteControl("action=snapshot_remote") { body ->
+                runOnUiThread {
+                    if (!body.isNullOrEmpty() && body.contains("\"success\":true")) {
+                        Toast.makeText(this@ClientActivity, "Remote snapshot saved on camera device", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this@ClientActivity, "Remote snapshot captured", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+
+        binding.btnRemoteFocusLock.setOnClickListener {
+            sendRemoteControl("action=focus_lock") { body ->
+                handleServerStatusResponse(body)
+                runOnUiThread {
+                    Toast.makeText(this@ClientActivity, if (isRemoteFocusLocked) "Remote Focus Locked" else "Remote Focus: Auto", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
         binding.btnRemoteTorch.setOnClickListener {
             sendRemoteControl("action=torch")
         }
 
         binding.btnRemoteSwitch.setOnClickListener {
-            sendRemoteControl("action=switch_camera")
+            sendRemoteControl("action=switch_camera") {
+                mainHandler.postDelayed({ fetchServerStatus() }, 400)
+            }
         }
 
         binding.btnClientAudio.setOnClickListener {
@@ -208,17 +262,227 @@ class ClientActivity : AppCompatActivity() {
             toggleFullscreen()
         }
 
-        // Tap video to toggle controls visibility in streaming mode
-        binding.ivVideoStream.setOnClickListener {
-            if (isConnected) {
-                val newVisibility = if (binding.clientControls.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-                binding.clientControls.visibility = newVisibility
-                binding.clientHudTop.visibility = newVisibility
+        // Remote Zoom controls
+        binding.btnZoomIn.setOnClickListener {
+            zoomStep(0.5f)
+        }
+
+        binding.btnZoomOut.setOnClickListener {
+            zoomStep(-0.5f)
+        }
+
+        binding.tvZoomRatio.setOnClickListener {
+            resetZoom()
+        }
+
+        binding.seekBarZoom.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    val ratio = minZoomRatio + (progress / 100f) * (maxZoomRatio - minZoomRatio)
+                    currentZoomRatio = ratio
+                    val formatted = String.format(Locale.US, "%.1fx", ratio)
+                    binding.tvZoomRatio.text = formatted
+                    binding.tvHudZoom.text = formatted
+                    sendZoomRequest(ratio)
+                }
             }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                isUserTrackingSeekBar = true
+            }
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                isUserTrackingSeekBar = false
+                val progress = seekBar?.progress ?: 0
+                val ratio = minZoomRatio + (progress / 100f) * (maxZoomRatio - minZoomRatio)
+                sendZoomRequest(ratio, immediate = true)
+            }
+        })
+
+        setupVideoGestures()
+    }
+
+    private fun setupVideoGestures() {
+        val scaleDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                val scale = detector.scaleFactor
+                val target = (currentZoomRatio * scale).coerceIn(minZoomRatio, maxZoomRatio)
+                currentZoomRatio = target
+                updateZoomUI(target)
+                sendZoomRequest(target)
+                return true
+            }
+
+            override fun onScaleEnd(detector: ScaleGestureDetector) {
+                sendZoomRequest(currentZoomRatio, immediate = true)
+            }
+        })
+
+        val gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (isConnected) {
+                    val newVisibility = if (binding.scrollClientControls.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                    binding.scrollClientControls.visibility = newVisibility
+                    binding.layoutZoomControls.visibility = newVisibility
+                    binding.clientHudTop.visibility = newVisibility
+                }
+                return true
+            }
+
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                if (isConnected) {
+                    val target = if (currentZoomRatio > 1.2f) 1.0f else (2.0f).coerceIn(minZoomRatio, maxZoomRatio)
+                    currentZoomRatio = target
+                    updateZoomUI(target)
+                    sendZoomRequest(target, immediate = true)
+                }
+                return true
+            }
+        })
+
+        binding.ivVideoStream.setOnTouchListener { _, event ->
+            scaleDetector.onTouchEvent(event)
+            gestureDetector.onTouchEvent(event)
+            true
         }
     }
 
-    private fun sendRemoteControl(query: String) {
+    private fun zoomStep(delta: Float) {
+        val target = (currentZoomRatio + delta).coerceIn(minZoomRatio, maxZoomRatio)
+        currentZoomRatio = target
+        updateZoomUI(target)
+        sendZoomRequest(target, immediate = true)
+    }
+
+    private fun resetZoom() {
+        currentZoomRatio = 1.0f
+        updateZoomUI(1.0f)
+        sendZoomRequest(1.0f, immediate = true)
+    }
+
+    private fun updateZoomUI(ratio: Float) {
+        val clamped = ratio.coerceIn(minZoomRatio, maxZoomRatio)
+        val formatted = String.format(Locale.US, "%.1fx", clamped)
+        binding.tvZoomRatio.text = formatted
+        binding.tvHudZoom.text = formatted
+        if (!isUserTrackingSeekBar && maxZoomRatio > minZoomRatio) {
+            val progress = (((clamped - minZoomRatio) / (maxZoomRatio - minZoomRatio)) * 100f).toInt().coerceIn(0, 100)
+            binding.seekBarZoom.progress = progress
+        }
+    }
+
+    private fun sendZoomRequest(ratio: Float, immediate: Boolean = false) {
+        pendingZoomRunnable?.let { mainHandler.removeCallbacks(it) }
+        val now = System.currentTimeMillis()
+        if (immediate || now - lastZoomRequestTime > 80) {
+            lastZoomRequestTime = now
+            val query = String.format(Locale.US, "action=zoom&ratio=%.2f", ratio)
+            sendRemoteControl(query) { body -> handleServerStatusResponse(body) }
+        } else {
+            pendingZoomRunnable = Runnable {
+                lastZoomRequestTime = System.currentTimeMillis()
+                val query = String.format(Locale.US, "action=zoom&ratio=%.2f", ratio)
+                sendRemoteControl(query) { body -> handleServerStatusResponse(body) }
+            }
+            mainHandler.postDelayed(pendingZoomRunnable!!, 80)
+        }
+    }
+
+    private fun handleServerStatusResponse(body: String?) {
+        if (body.isNullOrEmpty()) return
+        try {
+            val json = JSONObject(body)
+            if (json.has("zoomRatio")) {
+                val ratio = json.getDouble("zoomRatio").toFloat()
+                val minR = if (json.has("minZoomRatio")) json.getDouble("minZoomRatio").toFloat() else minZoomRatio
+                val maxR = if (json.has("maxZoomRatio")) json.getDouble("maxZoomRatio").toFloat() else maxZoomRatio
+                runOnUiThread {
+                    minZoomRatio = minR
+                    maxZoomRatio = maxR
+                    if (!isUserTrackingSeekBar) {
+                        currentZoomRatio = ratio
+                        updateZoomUI(ratio)
+                    }
+                }
+            }
+
+            if (json.has("isRecording")) {
+                val isRec = json.getBoolean("isRecording")
+                val dur = if (json.has("duration")) json.getLong("duration") else if (json.has("recordingDurationSeconds")) json.getLong("recordingDurationSeconds") else 0L
+                isRemoteRecording = isRec
+                runOnUiThread {
+                    updateRemoteRecordingUI(isRec, dur)
+                }
+            }
+
+            if (json.has("focusLocked")) {
+                val isLocked = json.getBoolean("focusLocked")
+                isRemoteFocusLocked = isLocked
+                runOnUiThread {
+                    updateRemoteFocusLockUI(isLocked)
+                }
+            } else if (json.has("isFocusLocked")) {
+                val isLocked = json.getBoolean("isFocusLocked")
+                isRemoteFocusLocked = isLocked
+                runOnUiThread {
+                    updateRemoteFocusLockUI(isLocked)
+                }
+            }
+        } catch (ignored: Exception) {}
+    }
+
+    private fun updateRemoteRecordingUI(isRecording: Boolean, durationSeconds: Long) {
+        if (isRecording) {
+            val min = durationSeconds / 60
+            val sec = durationSeconds % 60
+            binding.badgeClientRec.visibility = View.VISIBLE
+            binding.badgeClientRec.text = String.format(Locale.US, "● REC %02d:%02d", min, sec)
+            binding.btnRemoteRecord.setImageResource(R.drawable.ic_recording_active)
+        } else {
+            binding.badgeClientRec.visibility = View.GONE
+            binding.btnRemoteRecord.setImageResource(R.drawable.ic_record)
+        }
+    }
+
+    private fun updateRemoteFocusLockUI(isLocked: Boolean) {
+        binding.badgeClientFocusLocked.visibility = if (isLocked) View.VISIBLE else View.GONE
+        binding.btnRemoteFocusLock.setImageResource(if (isLocked) R.drawable.ic_focus_lock else R.drawable.ic_focus_auto)
+        val colorRes = if (isLocked) R.color.primary else R.color.text_primary_dark
+        binding.btnRemoteFocusLock.setColorFilter(ContextCompat.getColor(this, colorRes))
+    }
+
+    private fun startStatusPolling() {
+        stopStatusPolling()
+        statusPollRunnable = object : Runnable {
+            override fun run() {
+                if (!isConnected) return
+                fetchServerStatus()
+                mainHandler.postDelayed(this, 3000)
+            }
+        }
+        mainHandler.postDelayed(statusPollRunnable!!, 800)
+    }
+
+    private fun stopStatusPolling() {
+        statusPollRunnable?.let { mainHandler.removeCallbacks(it) }
+        statusPollRunnable = null
+    }
+
+    private fun fetchServerStatus() {
+        if (!isConnected) return
+        val url = "http://$connectedServerHost:$connectedServerPort/status"
+        val request = Request.Builder().url(url).build()
+        httpClient.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {}
+            override fun onResponse(call: Call, response: Response) {
+                val body = response.body?.string()
+                response.close()
+                handleServerStatusResponse(body)
+            }
+        })
+    }
+
+    private fun sendRemoteControl(query: String, onComplete: ((String?) -> Unit)? = null) {
         if (!isConnected) return
         val url = "http://$connectedServerHost:$connectedServerPort/control?$query"
         val request = Request.Builder().url(url).post(ByteArray(0).toRequestBody(null)).build()
@@ -227,9 +491,12 @@ class ClientActivity : AppCompatActivity() {
                 runOnUiThread {
                     Toast.makeText(this@ClientActivity, "Remote action failed", Toast.LENGTH_SHORT).show()
                 }
+                onComplete?.invoke(null)
             }
             override fun onResponse(call: Call, response: Response) {
+                val bodyStr = response.body?.string()
                 response.close()
+                onComplete?.invoke(bodyStr)
             }
         })
     }
@@ -284,6 +551,7 @@ class ClientActivity : AppCompatActivity() {
     }
 
     private fun disconnect() {
+        stopStatusPolling()
         isConnected = false
         try {
             mjpegDecoder?.stop()
@@ -295,9 +563,18 @@ class ClientActivity : AppCompatActivity() {
         }
 
         binding.clientHudTop.visibility = View.GONE
-        binding.clientControls.visibility = View.GONE
+        binding.scrollClientControls.visibility = View.GONE
+        binding.layoutZoomControls.visibility = View.GONE
+        binding.badgeClientRec.visibility = View.GONE
+        binding.badgeClientFocusLocked.visibility = View.GONE
         binding.scrollConnectCard.visibility = View.VISIBLE
         binding.ivVideoStream.setImageBitmap(null)
+        currentZoomRatio = 1.0f
+        isRemoteRecording = false
+        isRemoteFocusLocked = false
+        updateRemoteRecordingUI(false, 0)
+        updateRemoteFocusLockUI(false)
+        updateZoomUI(1.0f)
         populateRecentIps()
     }
 

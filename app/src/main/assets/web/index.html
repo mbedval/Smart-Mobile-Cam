@@ -80,6 +80,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            touch-action: none;
         }
         .stream-container img {
             max-width: 100%;
@@ -154,6 +155,112 @@
             height: 32px;
             outline: none;
         }
+        /* Zoom Control Card */
+        .zoom-card {
+            background-color: #171b22;
+            border: 1px solid #232730;
+            border-radius: 14px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .zoom-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .zoom-title-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #f3f4f6;
+        }
+        .zoom-badge {
+            background-color: #2563eb;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 0.85rem;
+            padding: 2px 10px;
+            border-radius: 12px;
+            display: inline-block;
+            min-width: 48px;
+            text-align: center;
+        }
+        .zoom-controls-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+        }
+        .zoom-step-btn {
+            background-color: #262c38;
+            color: #ffffff;
+            border: 1px solid #374151;
+            border-radius: 8px;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            font-weight: 600;
+            cursor: pointer;
+            flex-shrink: 0;
+            padding: 0;
+        }
+        .zoom-step-btn:hover {
+            background-color: #3b4252;
+        }
+        .zoom-slider {
+            flex: 1;
+            -webkit-appearance: none;
+            height: 8px;
+            border-radius: 4px;
+            background: #2a313d;
+            outline: none;
+            cursor: pointer;
+        }
+        .zoom-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(59, 130, 246, 0.6);
+            transition: transform 0.1s;
+        }
+        .zoom-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        .zoom-presets {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .btn-preset {
+            padding: 6px 14px;
+            font-size: 0.85rem;
+            border-radius: 6px;
+            background: #262c38;
+            border: 1px solid #374151;
+            color: #d1d5db;
+        }
+        .btn-preset:hover {
+            background-color: #3b82f6;
+            color: #ffffff;
+            border-color: #60a5fa;
+        }
+        .zoom-tip {
+            font-size: 0.75rem;
+            color: #9ca3af;
+            margin-left: auto;
+        }
         footer {
             margin-top: auto;
             padding: 20px;
@@ -173,19 +280,50 @@
     </header>
 
     <main>
-        <div class="stream-container" id="streamContainer">
+        <div class="stream-container" id="streamContainer" title="Scroll wheel or pinch to zoom">
             <img id="videoStream" src="/video" alt="Live Camera Stream" />
             <div class="overlay-stats">
                 <span id="fpsBadge">Live</span>
                 <span id="resBadge">Resolution</span>
+                <span id="zoomOverlayBadge">1.0x Zoom</span>
+                <span id="recBadge" style="display:none; color: #ef4444; font-weight: bold;">● REC 00:00</span>
+                <span id="focusBadge" style="display:none; color: #3b82f6; font-weight: bold;">🔒 FOCUS LOCKED</span>
+            </div>
+        </div>
+
+        <!-- Remote Zoom Controls -->
+        <div class="zoom-card">
+            <div class="zoom-header">
+                <div class="zoom-title-group">
+                    <span>🔍 Remote Camera Zoom:</span>
+                    <span id="zoomBadge" class="zoom-badge">1.0x</span>
+                </div>
+                <span class="zoom-tip">💡 Scroll wheel over video also zooms</span>
+            </div>
+            <div class="zoom-controls-row">
+                <button id="btnZoomOut" class="zoom-step-btn" onclick="zoomDelta(-0.5)" title="Zoom Out">−</button>
+                <input type="range" id="zoomSlider" class="zoom-slider" min="1.0" max="8.0" step="0.1" value="1.0"
+                       oninput="onZoomSliderInput(this.value)" onchange="onZoomSliderChange(this.value)" />
+                <button id="btnZoomIn" class="zoom-step-btn" onclick="zoomDelta(0.5)" title="Zoom In">+</button>
+            </div>
+            <div class="zoom-presets">
+                <span>Presets:</span>
+                <button class="btn-preset" onclick="setZoomRatio(1.0)">1.0x</button>
+                <button class="btn-preset" onclick="setZoomRatio(2.0)">2.0x</button>
+                <button class="btn-preset" onclick="setZoomRatio(3.0)">3.0x</button>
+                <button class="btn-preset" onclick="setZoomRatio(5.0)">5.0x</button>
+                <button class="btn-preset" onclick="resetZoom()">Reset (1x)</button>
             </div>
         </div>
 
         <div class="controls-card">
             <div class="btn-group">
+                <button id="btnRecord" onclick="toggleRecord()" style="border-color: #ef4444;">🔴 Record Video</button>
+                <button id="btnRemoteSnapshot" onclick="takeRemoteSnapshot()">📸 Snap on Phone</button>
+                <button id="btnFocusLock" onclick="toggleFocusLock()">🎯 Focus: Auto</button>
                 <button id="btnTorch" onclick="toggleTorch()">🔦 Flashlight: Off</button>
                 <button id="btnSwitch" onclick="switchCamera()">🔄 Flip Camera</button>
-                <button id="btnSnapshot" onclick="takeSnapshot()">📸 Snapshot</button>
+                <button id="btnSnapshot" onclick="takeSnapshot()">💾 Download Snapshot</button>
                 <button id="btnFullscreen" onclick="toggleFullscreen()">⛶ Fullscreen</button>
             </div>
 
@@ -205,6 +343,112 @@
 
     <script>
         let torchOn = false;
+        let currentZoom = 1.0;
+        let minZoom = 1.0;
+        let maxZoom = 8.0;
+        let isUserAdjustingZoom = false;
+        let zoomInputTimeout = null;
+
+        function updateZoomUI(ratio, minZ, maxZ) {
+            if (minZ !== undefined) {
+                minZoom = minZ;
+                document.getElementById('zoomSlider').min = minZoom;
+            }
+            if (maxZ !== undefined) {
+                maxZoom = maxZ;
+                document.getElementById('zoomSlider').max = maxZoom;
+            }
+            currentZoom = Math.min(Math.max(ratio, minZoom), maxZoom);
+            const formatted = currentZoom.toFixed(1) + 'x';
+            document.getElementById('zoomBadge').innerText = formatted;
+            document.getElementById('zoomOverlayBadge').innerText = formatted + ' Zoom';
+            if (!isUserAdjustingZoom) {
+                document.getElementById('zoomSlider').value = currentZoom;
+            }
+        }
+
+        function setZoomRatio(ratio) {
+            const clamped = Math.min(Math.max(ratio, minZoom), maxZoom);
+            updateZoomUI(clamped);
+            fetch('/control?action=zoom&ratio=' + clamped.toFixed(2), { method: 'POST' })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.zoomRatio !== undefined) {
+                        updateZoomUI(data.zoomRatio, data.minZoomRatio, data.maxZoomRatio);
+                    }
+                }).catch(err => console.error(err));
+        }
+
+        function zoomDelta(delta) {
+            setZoomRatio(currentZoom + delta);
+        }
+
+        function resetZoom() {
+            setZoomRatio(1.0);
+        }
+
+        function onZoomSliderInput(val) {
+            isUserAdjustingZoom = true;
+            const ratio = parseFloat(val);
+            document.getElementById('zoomBadge').innerText = ratio.toFixed(1) + 'x';
+            document.getElementById('zoomOverlayBadge').innerText = ratio.toFixed(1) + 'x Zoom';
+
+            clearTimeout(zoomInputTimeout);
+            zoomInputTimeout = setTimeout(() => {
+                fetch('/control?action=zoom&ratio=' + ratio.toFixed(2), { method: 'POST' })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.zoomRatio !== undefined) {
+                            currentZoom = data.zoomRatio;
+                        }
+                    }).catch(err => console.error(err));
+            }, 60);
+        }
+
+        function onZoomSliderChange(val) {
+            isUserAdjustingZoom = false;
+            setZoomRatio(parseFloat(val));
+        }
+
+        // Mouse wheel over video for fluid remote zooming
+        const streamContainer = document.getElementById('streamContainer');
+        streamContainer.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const delta = e.deltaY < 0 ? 0.3 : -0.3;
+            zoomDelta(delta);
+        }, { passive: false });
+
+        // Touch pinch-to-zoom for mobile browsers
+        let initialPinchDistance = null;
+        let pinchStartZoom = 1.0;
+        streamContainer.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 2) {
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                initialPinchDistance = Math.hypot(dx, dy);
+                pinchStartZoom = currentZoom;
+            }
+        }, { passive: true });
+
+        streamContainer.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 2 && initialPinchDistance) {
+                e.preventDefault();
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                const currentDist = Math.hypot(dx, dy);
+                const scale = currentDist / initialPinchDistance;
+                const targetRatio = pinchStartZoom * scale;
+                onZoomSliderInput(targetRatio);
+            }
+        }, { passive: false });
+
+        streamContainer.addEventListener('touchend', (e) => {
+            if (initialPinchDistance && e.touches.length < 2) {
+                initialPinchDistance = null;
+                isUserAdjustingZoom = false;
+                setZoomRatio(currentZoom);
+            }
+        }, { passive: true });
 
         function toggleTorch() {
             torchOn = !torchOn;
@@ -221,10 +465,87 @@
             fetch('/control?action=switch_camera', { method: 'POST' })
                 .then(r => r.json())
                 .then(data => {
-                    // Refresh video feed slightly to avoid stutter
                     const img = document.getElementById('videoStream');
                     img.src = '/video?t=' + Date.now();
+                    // Refetch status to get new camera's zoom bounds
+                    setTimeout(fetchStatus, 300);
                 }).catch(err => console.error(err));
+        }
+
+        let isRecording = false;
+        let isFocusLocked = false;
+
+        function toggleRecord() {
+            fetch('/control?action=record_toggle', { method: 'POST' })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.isRecording !== undefined) {
+                        updateRecordUI(data.isRecording, data.duration || 0);
+                    }
+                }).catch(err => console.error(err));
+        }
+
+        function takeRemoteSnapshot() {
+            const btn = document.getElementById('btnRemoteSnapshot');
+            const oldText = btn.innerText;
+            btn.innerText = '⏳ Capturing...';
+            btn.disabled = true;
+            fetch('/control?action=snapshot_remote', { method: 'POST' })
+                .then(r => r.json())
+                .then(data => {
+                    btn.disabled = false;
+                    btn.innerText = '✅ Saved on Phone!';
+                    setTimeout(() => { btn.innerText = oldText; }, 2000);
+                }).catch(err => {
+                    btn.disabled = false;
+                    btn.innerText = '❌ Failed';
+                    setTimeout(() => { btn.innerText = oldText; }, 2000);
+                });
+        }
+
+        function toggleFocusLock() {
+            fetch('/control?action=focus_lock', { method: 'POST' })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.focusLocked !== undefined) {
+                        updateFocusLockUI(data.focusLocked);
+                    }
+                }).catch(err => console.error(err));
+        }
+
+        function updateRecordUI(recording, duration) {
+            isRecording = recording;
+            const btn = document.getElementById('btnRecord');
+            const recBadge = document.getElementById('recBadge');
+            if (recording) {
+                const min = Math.floor(duration / 60).toString().padStart(2, '0');
+                const sec = (duration % 60).toString().padStart(2, '0');
+                btn.innerText = `⏹ Stop Rec (${min}:${sec})`;
+                btn.style.backgroundColor = '#991b1b';
+                btn.style.borderColor = '#ef4444';
+                recBadge.style.display = 'inline';
+                recBadge.innerText = `● REC ${min}:${sec}`;
+            } else {
+                btn.innerText = '🔴 Record Video';
+                btn.style.backgroundColor = '#262c38';
+                btn.style.borderColor = '#ef4444';
+                recBadge.style.display = 'none';
+            }
+        }
+
+        function updateFocusLockUI(locked) {
+            isFocusLocked = locked;
+            const btn = document.getElementById('btnFocusLock');
+            const focusBadge = document.getElementById('focusBadge');
+            if (locked) {
+                btn.innerText = '🔒 Focus: Locked';
+                btn.classList.add('active');
+                focusBadge.style.display = 'inline';
+            } else {
+                btn.innerText = '🎯 Focus: Auto';
+                btn.classList.remove('active');
+                focusBadge.style.display = 'none';
+            }
         }
 
         function takeSnapshot() {
@@ -245,8 +566,7 @@
             }
         }
 
-        // Poll status every 3 seconds
-        setInterval(() => {
+        function fetchStatus() {
             fetch('/status')
                 .then(r => r.json())
                 .then(data => {
@@ -262,8 +582,21 @@
                         btn.innerText = torchOn ? '🔦 Flashlight: ON' : '🔦 Flashlight: Off';
                         btn.classList.toggle('active', torchOn);
                     }
+                    if (data.isRecording !== undefined) {
+                        updateRecordUI(data.isRecording, data.recordingDurationSeconds || 0);
+                    }
+                    if (data.isFocusLocked !== undefined) {
+                        updateFocusLockUI(data.isFocusLocked);
+                    }
+                    if (data.zoomRatio !== undefined && !isUserAdjustingZoom) {
+                        updateZoomUI(data.zoomRatio, data.minZoomRatio, data.maxZoomRatio);
+                    }
                 }).catch(err => {});
-        }, 3000);
+        }
+
+        // Poll status every 2.5 seconds
+        setInterval(fetchStatus, 2500);
+        fetchStatus();
     </script>
 </body>
 </html>

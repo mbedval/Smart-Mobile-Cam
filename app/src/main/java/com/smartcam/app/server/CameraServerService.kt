@@ -119,6 +119,10 @@ class CameraServerService : LifecycleService() {
             this@CameraServerService.onStatusChanged?.invoke()
             updateNotification()
         }
+        streamer.onRecordingStateChanged = { _, _ ->
+            this@CameraServerService.onStatusChanged?.invoke()
+            updateNotification()
+        }
         streamer.start()
         cameraStreamer = streamer
 
@@ -152,11 +156,14 @@ class CameraServerService : LifecycleService() {
     fun getServerUrl(): String = "http://$serverIp:$serverPort"
 
     private var lastNotifiedViewerCount = -1
+    private var lastNotifiedRecordingState = false
 
     private fun updateNotification() {
         val count = cameraStreamer?.getActiveViewerCount() ?: 0
-        if (count != lastNotifiedViewerCount) {
+        val isRec = cameraStreamer?.isRecording == true
+        if (count != lastNotifiedViewerCount || isRec != lastNotifiedRecordingState) {
             lastNotifiedViewerCount = count
+            lastNotifiedRecordingState = isRec
             try {
                 val notification = buildNotification(getServerUrl(), count)
                 val nm = getSystemService(NotificationManager::class.java)
@@ -182,7 +189,13 @@ class CameraServerService : LifecycleService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val content = if (viewerCount > 0) {
+        val isRec = cameraStreamer?.isRecording == true
+        val content = if (isRec) {
+            val dur = cameraStreamer?.getRecordingDurationSeconds() ?: 0L
+            val min = dur / 60
+            val sec = dur % 60
+            String.format(java.util.Locale.US, "🔴 REC %02d:%02d • %s • %d viewer(s)", min, sec, url, viewerCount)
+        } else if (viewerCount > 0) {
             "Streaming on $url • $viewerCount viewer(s)"
         } else {
             "Streaming on $url (Background active)"

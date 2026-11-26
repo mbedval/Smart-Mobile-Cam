@@ -12,19 +12,22 @@ This application transforms your Android smartphone into a low-latency wireless 
 - **Server Mode (Camera Broadcaster)**:
   - Broadcasts live video and synchronized microphone audio over local IP address.
   - Displays the local IP address clearly (e.g., `http://192.168.1.100:8080`) with **1-tap Copy** and **Share** buttons.
-  - Active viewer counter, live FPS monitor, and resolution indicator.
-  - Live controls: **Front/Back camera switch**, **Torch (flashlight) toggle**, **Microphone mute/unmute**, and **Stream Settings**.
+  - Active viewer counter, live FPS monitor, resolution indicator, and live zoom status.
+  - Live controls: **Front/Back camera switch**, **Torch (flashlight) toggle**, **Microphone mute/unmute**, **Pinch-to-zoom**, **Lock Camera Focus**, **On-Device Video Recording**, **On-Device Snapshot**, and **Stream Settings**.
   - Foreground service with notification and Wi-Fi/CPU WakeLock to ensure streaming never terminates when the screen dims or another app is opened.
-  - **Universal Browser Compatibility**: Devices on the same Wi-Fi (such as Windows PC, macOS, Linux, iPhone, iPad, or Smart TV) can simply open `http://<ip>:8080` in Chrome/Safari/Edge to view the live video feed, listen to microphone audio, and control the camera remotely!
+  - **Universal Browser Compatibility**: Devices on the same Wi-Fi (such as Windows PC, macOS, Linux, iPhone, iPad, or Smart TV) can simply open `http://<ip>:8080` in Chrome/Safari/Edge to view the live video feed, listen to microphone audio, and control the camera remotely (remote zoom, flashlight, camera flip, remote recording, remote snapshot, and focus lock)!
   
 - **Client Mode (Live Viewer)**:
   - Connects to any server phone by entering its IP address (and port).
   - Remembers recent server IP addresses for quick 1-tap reconnecting.
   - Ultra-low latency video stream rendering with real-time FPS counter.
   - Synchronized real-time audio playback through `AudioTrack` with minimal delay (< 100ms).
+  - **Remote Camera Zooming**: Real-time remote zoom with interactive slider, `+` / `−` zoom buttons, double-tap zoom presets, and natural two-finger pinch-to-zoom gesture directly on the video stream!
+  - **Remote Recording & Snapshot**: Remotely trigger video recording (MP4 with audio) and high-res snapshot capture directly on the camera broadcaster device!
+  - **Remote Camera Focus Lock**: Remotely lock and unlock autofocus to maintain stable focus during streaming and recording.
   - **Remote Controls**: Remotely toggle the broadcaster device's flashlight or switch its camera directly from the viewer!
   - **Full-Screen Mode**: Immersive full-screen viewing with rotation support.
-  - **High-Resolution Snapshots**: Save frames directly to the device gallery.
+  - **High-Resolution Snapshots**: Save frames directly to the viewer's device gallery as well.
 
 ### 2. Android Go Edition Optimizations
 - **Low Memory Footprint**: Operates comfortably within 30MB–45MB of RAM, avoiding out-of-memory errors on 1GB/2GB RAM Android Go phones.
@@ -45,8 +48,8 @@ This application transforms your Android smartphone into a low-latency wireless 
 | `/video` | `GET` | Multipart MJPEG video stream (`multipart/x-mixed-replace; boundary=smartcam_frame`) |
 | `/audio` | `GET` | Live streaming audio (`audio/wav`, 16kHz 16-bit PCM Mono) |
 | `/snapshot` | `GET` | Current high-resolution JPEG photo snapshot |
-| `/status` | `GET` | JSON server status (FPS, resolution, torch state, active viewers, uptime) |
-| `/control` | `POST` | Remote control API (`action=torch`, `action=switch_camera`, `action=mute`) |
+| `/status` | `GET` | JSON server status (FPS, resolution, torch state, zoom level, active viewers, uptime) |
+| `/control` | `POST` | Remote control API (`action=zoom&ratio=X`, `action=torch`, `action=switch_camera`, `action=mute`, `action=record_toggle`, `action=record_start`, `action=record_stop`, `action=snapshot_remote`, `action=focus_lock`) |
 
 ---
 

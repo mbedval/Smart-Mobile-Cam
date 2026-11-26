@@ -49,6 +49,11 @@
     <string name="mute_audio">Mute Audio</string>
     <string name="unmute_audio">Unmute Audio</string>
     <string name="take_snapshot">Snapshot</string>
+    <string name="remote_snapshot">Remote Snapshot</string>
+    <string name="record_video">Record Video</string>
+    <string name="stop_recording">Stop Recording</string>
+    <string name="lock_focus">Lock Focus</string>
+    <string name="unlock_focus">Unlock Focus (Auto)</string>
     <string name="fullscreen">Fullscreen</string>
     <string name="settings">Settings</string>
     

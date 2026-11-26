@@ -46,6 +46,38 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/badgeClientRec"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="● REC 00:00"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/bg_badge_live"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/badgeClientFocusLocked"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="🔒 FOCUS"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/bg_badge_connected"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/tvConnectedServer"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -64,82 +96,192 @@
             android:text="0.0 FPS"
             android:textColor="@color/text_secondary_dark"
             android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tvHudZoom"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="1.0x"
+            android:textColor="@color/primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Bottom Streaming Controls (Visible during streaming) -->
+    <!-- Zoom Controls Overlay (Visible during streaming) -->
     <LinearLayout
-        android:id="@+id/clientControls"
+        android:id="@+id/layoutZoomControls"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:gravity="center"
-        android:padding="12dp"
+        android:gravity="center_vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="8dp"
         android:background="@drawable/bg_card_dark"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/scrollClientControls"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <ImageButton
+            android:id="@+id/btnZoomOut"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_zoom_out"
+            app:tint="@color/text_primary_dark"
+            android:contentDescription="Zoom Out" />
+
+        <SeekBar
+            android:id="@+id/seekBarZoom"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:max="100"
+            android:progress="0"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:progressTint="@color/primary"
+            android:thumbTint="@color/primary" />
+
+        <ImageButton
+            android:id="@+id/btnZoomIn"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_zoom_in"
+            app:tint="@color/text_primary_dark"
+            android:contentDescription="Zoom In" />
+
+        <TextView
+            android:id="@+id/tvZoomRatio"
+            android:layout_width="48dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="1.0x"
+            android:textColor="@color/primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Bottom Streaming Controls (Visible during streaming) -->
+    <HorizontalScrollView
+        android:id="@+id/scrollClientControls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none"
+        android:overScrollMode="never"
+        android:fillViewport="true"
         android:layout_margin="16dp"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
-        <ImageButton
-            android:id="@+id/btnRemoteTorch"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_flash_on"
-            app:tint="@color/text_primary_dark"
-            android:contentDescription="Remote Flashlight" />
+        <LinearLayout
+            android:id="@+id/clientControls"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:padding="12dp"
+            android:background="@drawable/bg_card_dark">
 
-        <ImageButton
-            android:id="@+id/btnRemoteSwitch"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="14dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_camera_switch"
-            app:tint="@color/text_primary_dark"
-            android:contentDescription="Remote Flip Camera" />
+            <ImageButton
+                android:id="@+id/btnRemoteRecord"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_record"
+                app:tint="@color/error"
+                android:contentDescription="Remote Record Video" />
 
-        <ImageButton
-            android:id="@+id/btnClientAudio"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="14dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_volume_up"
-            app:tint="@color/text_primary_dark"
-            android:contentDescription="Mute / Unmute Audio" />
+            <ImageButton
+                android:id="@+id/btnRemoteSnapshot"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_photo_camera"
+                app:tint="@color/text_primary_dark"
+                android:contentDescription="Remote Snapshot on Device" />
 
-        <ImageButton
-            android:id="@+id/btnSnapshot"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="14dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_photo_camera"
-            app:tint="@color/text_primary_dark"
-            android:contentDescription="Take Snapshot" />
+            <ImageButton
+                android:id="@+id/btnRemoteFocusLock"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_focus_auto"
+                app:tint="@color/text_primary_dark"
+                android:contentDescription="Remote Focus Lock" />
 
-        <ImageButton
-            android:id="@+id/btnFullscreen"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="14dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_fullscreen"
-            app:tint="@color/text_primary_dark"
-            android:contentDescription="Toggle Fullscreen" />
+            <ImageButton
+                android:id="@+id/btnRemoteTorch"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_flash_on"
+                app:tint="@color/text_primary_dark"
+                android:contentDescription="Remote Flashlight" />
 
-        <ImageButton
-            android:id="@+id/btnDisconnect"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="18dp"
-            android:background="@drawable/bg_badge_live"
-            android:src="@drawable/ic_stop"
-            app:tint="#FFFFFF"
-            android:contentDescription="Disconnect" />
-    </LinearLayout>
+            <ImageButton
+                android:id="@+id/btnRemoteSwitch"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_camera_switch"
+                app:tint="@color/text_primary_dark"
+                android:contentDescription="Remote Flip Camera" />
+
+            <ImageButton
+                android:id="@+id/btnClientAudio"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_volume_up"
+                app:tint="@color/text_primary_dark"
+                android:contentDescription="Mute / Unmute Audio" />
+
+            <ImageButton
+                android:id="@+id/btnSnapshot"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_photo_camera"
+                app:tint="@color/secondary"
+                android:contentDescription="Save Local Snapshot" />
+
+            <ImageButton
+                android:id="@+id/btnFullscreen"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_fullscreen"
+                app:tint="@color/text_primary_dark"
+                android:contentDescription="Toggle Fullscreen" />
+
+            <ImageButton
+                android:id="@+id/btnDisconnect"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="14dp"
+                android:background="@drawable/bg_badge_live"
+                android:src="@drawable/ic_stop"
+                app:tint="#FFFFFF"
+                android:contentDescription="Disconnect" />
+        </LinearLayout>
+    </HorizontalScrollView>
 
     <!-- Connection Input Card (Shown when not connected) -->
     <androidx.core.widget.NestedScrollView

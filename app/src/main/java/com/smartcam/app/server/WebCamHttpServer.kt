@@ -113,6 +113,7 @@ class WebCamHttpServer(
     }
 
     private fun serveStatus(): Response {
+        val zs = cameraStreamer.getZoomState()
         val status = ServerStatus(
             isRunning = isAlive,
             ipAddress = ipAddress,
@@ -122,7 +123,14 @@ class WebCamHttpServer(
             resolution = cameraStreamer.settings.resolution.label,
             torch = cameraStreamer.settings.torchEnabled,
             facing = if (cameraStreamer.settings.cameraFacing == CameraSelector.LENS_FACING_FRONT) "Front" else "Back",
-            uptimeSeconds = (System.currentTimeMillis() - startTime) / 1000
+            uptimeSeconds = (System.currentTimeMillis() - startTime) / 1000,
+            zoomRatio = zs?.zoomRatio ?: cameraStreamer.getZoomRatio(),
+            minZoomRatio = zs?.minZoomRatio ?: cameraStreamer.getMinZoomRatio(),
+            maxZoomRatio = zs?.maxZoomRatio ?: cameraStreamer.getMaxZoomRatio(),
+            linearZoom = zs?.linearZoom ?: cameraStreamer.getLinearZoom(),
+            isRecording = cameraStreamer.isRecording,
+            recordingDurationSeconds = cameraStreamer.getRecordingDurationSeconds(),
+            isFocusLocked = cameraStreamer.isFocusLocked
         )
         val json = gson.toJson(status)
         val response = newFixedLengthResponse(Response.Status.OK, "application/json", json)
@@ -135,6 +143,80 @@ class WebCamHttpServer(
         val action = params["action"]?.firstOrNull() ?: ""
 
         when (action) {
+            "focus_lock", "lock_focus" -> {
+                val stateParam = params["locked"]?.firstOrNull()?.toBoolean()
+                val newState = if (stateParam != null) {
+                    cameraStreamer.lockFocus(stateParam)
+                } else {
+                    cameraStreamer.toggleFocusLock()
+                }
+                return jsonOk("""{"focusLocked": $newState}""")
+            }
+            "snapshot_remote", "snapshot", "take_snapshot" -> {
+                var success = false
+                var msg: String? = null
+                val latch = java.util.concurrent.CountDownLatch(1)
+                cameraStreamer.takeSnapshot { ok, resultMsg ->
+                    success = ok
+                    msg = resultMsg
+                    latch.countDown()
+                }
+                try {
+                    latch.await(3, java.util.concurrent.TimeUnit.SECONDS)
+                } catch (ignored: Exception) {}
+                val filenameJson = if (msg != null) "\"$msg\"" else "null"
+                return jsonOk("""{"success": $success, "filename": $filenameJson}""")
+            }
+            "record", "record_toggle" -> {
+                var success = false
+                var msg: String? = null
+                val latch = java.util.concurrent.CountDownLatch(1)
+                cameraStreamer.toggleRecording { ok, resultMsg ->
+                    success = ok
+                    msg = resultMsg
+                    latch.countDown()
+                }
+                try {
+                    latch.await(2, java.util.concurrent.TimeUnit.SECONDS)
+                } catch (ignored: Exception) {}
+                val isRec = cameraStreamer.isRecording
+                val dur = cameraStreamer.getRecordingDurationSeconds()
+                val msgJson = if (msg != null) "\"$msg\"" else "null"
+                return jsonOk("""{"success": $success, "isRecording": $isRec, "duration": $dur, "message": $msgJson}""")
+            }
+            "record_start" -> {
+                var success = false
+                var msg: String? = null
+                val latch = java.util.concurrent.CountDownLatch(1)
+                cameraStreamer.startRecording { ok, resultMsg ->
+                    success = ok
+                    msg = resultMsg
+                    latch.countDown()
+                }
+                try {
+                    latch.await(2, java.util.concurrent.TimeUnit.SECONDS)
+                } catch (ignored: Exception) {}
+                val isRec = cameraStreamer.isRecording
+                val dur = cameraStreamer.getRecordingDurationSeconds()
+                val msgJson = if (msg != null) "\"$msg\"" else "null"
+                return jsonOk("""{"success": $success, "isRecording": $isRec, "duration": $dur, "message": $msgJson}""")
+            }
+            "record_stop" -> {
+                var success = false
+                var msg: String? = null
+                val latch = java.util.concurrent.CountDownLatch(1)
+                cameraStreamer.stopRecording { ok, resultMsg ->
+                    success = ok
+                    msg = resultMsg
+                    latch.countDown()
+                }
+                try {
+                    latch.await(2, java.util.concurrent.TimeUnit.SECONDS)
+                } catch (ignored: Exception) {}
+                val isRec = cameraStreamer.isRecording
+                val msgJson = if (msg != null) "\"$msg\"" else "null"
+                return jsonOk("""{"success": $success, "isRecording": $isRec, "duration": 0, "message": $msgJson}""")
+            }
             "torch" -> {
                 val stateParam = params["state"]?.firstOrNull()
                 val newState = if (stateParam != null) {
@@ -150,6 +232,63 @@ class WebCamHttpServer(
                 cameraStreamer.switchCamera()
                 val facing = if (cameraStreamer.settings.cameraFacing == CameraSelector.LENS_FACING_FRONT) "Front" else "Back"
                 return jsonOk("""{"facing": "$facing"}""")
+            }
+            "zoom" -> {
+                val ratioParam = params["ratio"]?.firstOrNull()?.toFloatOrNull()
+                    ?: params["zoom"]?.firstOrNull()?.toFloatOrNull()
+                val linearParam = params["linear"]?.firstOrNull()?.toFloatOrNull()
+                val stepParam = params["step"]?.firstOrNull()
+
+                when {
+                    ratioParam != null -> {
+                        cameraStreamer.setZoomRatio(ratioParam)
+                    }
+                    linearParam != null -> {
+                        cameraStreamer.setLinearZoom(linearParam)
+                    }
+                    stepParam == "in" || stepParam == "zoom_in" -> {
+                        cameraStreamer.zoomIn()
+                    }
+                    stepParam == "out" || stepParam == "zoom_out" -> {
+                        cameraStreamer.zoomOut()
+                    }
+                    stepParam == "reset" -> {
+                        cameraStreamer.resetZoom()
+                    }
+                }
+                val zs = cameraStreamer.getZoomState()
+                val ratio = zs?.zoomRatio ?: cameraStreamer.getZoomRatio()
+                val linear = zs?.linearZoom ?: cameraStreamer.getLinearZoom()
+                val minR = zs?.minZoomRatio ?: cameraStreamer.getMinZoomRatio()
+                val maxR = zs?.maxZoomRatio ?: cameraStreamer.getMaxZoomRatio()
+                return jsonOk("""{"zoomRatio": $ratio, "linearZoom": $linear, "minZoomRatio": $minR, "maxZoomRatio": $maxR}""")
+            }
+            "zoom_in" -> {
+                cameraStreamer.zoomIn()
+                val zs = cameraStreamer.getZoomState()
+                val ratio = zs?.zoomRatio ?: cameraStreamer.getZoomRatio()
+                val linear = zs?.linearZoom ?: cameraStreamer.getLinearZoom()
+                val minR = zs?.minZoomRatio ?: cameraStreamer.getMinZoomRatio()
+                val maxR = zs?.maxZoomRatio ?: cameraStreamer.getMaxZoomRatio()
+                return jsonOk("""{"zoomRatio": $ratio, "linearZoom": $linear, "minZoomRatio": $minR, "maxZoomRatio": $maxR}""")
+            }
+            "zoom_out" -> {
+                cameraStreamer.zoomOut()
+                val zs = cameraStreamer.getZoomState()
+                val ratio = zs?.zoomRatio ?: cameraStreamer.getZoomRatio()
+                val linear = zs?.linearZoom ?: cameraStreamer.getLinearZoom()
+                val minR = zs?.minZoomRatio ?: cameraStreamer.getMinZoomRatio()
+                val maxR = zs?.maxZoomRatio ?: cameraStreamer.getMaxZoomRatio()
+                return jsonOk("""{"zoomRatio": $ratio, "linearZoom": $linear, "minZoomRatio": $minR, "maxZoomRatio": $maxR}""")
+            }
+            "zoom_reset" -> {
+                cameraStreamer.resetZoom()
+                val zs = cameraStreamer.getZoomState()
+                val ratio = zs?.zoomRatio ?: cameraStreamer.getZoomRatio()
+                val linear = zs?.linearZoom ?: cameraStreamer.getLinearZoom()
+                val minR = zs?.minZoomRatio ?: cameraStreamer.getMinZoomRatio()
+                val maxR = zs?.maxZoomRatio ?: cameraStreamer.getMaxZoomRatio()
+                return jsonOk("""{"zoomRatio": $ratio, "linearZoom": $linear, "minZoomRatio": $minR, "maxZoomRatio": $maxR}""")
             }
             "mute" -> {
                 val state = params["state"]?.firstOrNull()?.toBoolean() ?: !audioStreamer.isMuted()

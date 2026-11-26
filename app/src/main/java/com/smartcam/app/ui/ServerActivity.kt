@@ -70,6 +70,7 @@ class ServerActivity : AppCompatActivity() {
 
         setupUI()
         setupBlackScreenGesture()
+        setupPreviewGestures()
         startAndBindService()
     }
 
@@ -126,6 +127,39 @@ class ServerActivity : AppCompatActivity() {
                 putExtra(Intent.EXTRA_TEXT, "View live camera stream here: $url")
             }
             startActivity(Intent.createChooser(intent, "Share Stream URL"))
+        }
+
+        binding.btnRecord.setOnClickListener {
+            val streamer = serverService?.getCameraStreamer() ?: return@setOnClickListener
+            streamer.toggleRecording { success, msg ->
+                runOnUiThread {
+                    if (!success && msg != null) {
+                        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                    }
+                    updateStatsHUD()
+                }
+            }
+            updateStatsHUD()
+        }
+
+        binding.btnSnapshot.setOnClickListener {
+            val streamer = serverService?.getCameraStreamer() ?: return@setOnClickListener
+            streamer.takeSnapshot { success, msg ->
+                runOnUiThread {
+                    if (success) {
+                        Toast.makeText(this, "Snapshot saved to Gallery", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this, "Snapshot failed: $msg", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+
+        binding.btnLockFocus.setOnClickListener {
+            val streamer = serverService?.getCameraStreamer() ?: return@setOnClickListener
+            val isLocked = streamer.toggleFocusLock()
+            Toast.makeText(this, if (isLocked) "Focus Locked" else "Focus: Auto", Toast.LENGTH_SHORT).show()
+            updateStatsHUD()
         }
 
         binding.btnToggleTorch.setOnClickListener {
@@ -188,11 +222,46 @@ class ServerActivity : AppCompatActivity() {
         window.attributes = lp
     }
 
+    private fun setupPreviewGestures() {
+        val scaleDetector = android.view.ScaleGestureDetector(this, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
+                val streamer = serverService?.getCameraStreamer() ?: return false
+                val current = streamer.getZoomRatio()
+                val target = current * detector.scaleFactor
+                streamer.setZoomRatio(target)
+                updateStatsHUD()
+                return true
+            }
+        })
+
+        binding.previewView.setOnTouchListener { _, event ->
+            scaleDetector.onTouchEvent(event)
+            true
+        }
+    }
+
     private fun updateStatsHUD() {
         val streamer = serverService?.getCameraStreamer() ?: return
         binding.tvViewersCount.text = getString(R.string.active_viewers, streamer.getActiveViewerCount())
         binding.tvServerFps.text = getString(R.string.fps_counter, streamer.currentFps)
         binding.tvServerRes.text = streamer.settings.resolution.label.split(" ").first()
+        binding.tvServerZoom.text = String.format(java.util.Locale.US, "%.1fx", streamer.getZoomRatio())
+
+        // Recording HUD
+        if (streamer.isRecording) {
+            val dur = streamer.getRecordingDurationSeconds()
+            val min = dur / 60
+            val sec = dur % 60
+            binding.badgeRecording.visibility = View.VISIBLE
+            binding.badgeRecording.text = String.format(java.util.Locale.US, "● REC %02d:%02d", min, sec)
+        } else {
+            binding.badgeRecording.visibility = View.GONE
+        }
+
+        // Focus Lock HUD
+        binding.badgeFocusLocked.visibility = if (streamer.isFocusLocked) View.VISIBLE else View.GONE
+
+        updateControlIcons()
     }
 
     private fun updateControlIcons() {
@@ -200,6 +269,19 @@ class ServerActivity : AppCompatActivity() {
         val audio = serverService?.getAudioStreamer()
         updateTorchIcon(streamer?.settings?.torchEnabled ?: false)
         updateAudioIcon(audio?.isMuted() ?: false)
+        updateRecordIcon(streamer?.isRecording ?: false)
+        updateFocusLockIcon(streamer?.isFocusLocked ?: false)
+    }
+
+    private fun updateRecordIcon(isRecording: Boolean) {
+        binding.btnRecord.setImageResource(if (isRecording) R.drawable.ic_recording_active else R.drawable.ic_record)
+        binding.btnRecord.setColorFilter(ContextCompat.getColor(this, R.color.error))
+    }
+
+    private fun updateFocusLockIcon(isLocked: Boolean) {
+        binding.btnLockFocus.setImageResource(if (isLocked) R.drawable.ic_focus_lock else R.drawable.ic_focus_auto)
+        val colorRes = if (isLocked) R.color.primary else R.color.text_primary_dark
+        binding.btnLockFocus.setColorFilter(ContextCompat.getColor(this, colorRes))
     }
 
     private fun updateTorchIcon(isOn: Boolean) {
